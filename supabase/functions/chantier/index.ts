@@ -1,5 +1,5 @@
 // Outil « Chantier » : saisie des dépenses depuis un téléphone et imputation sur le budget global.
-// Accès libre depuis la page htportage.fr/chantier/ (pas de code, une seule version pour tous).
+// Accès libre depuis la page chantier.harrypilot.fr (anciennement htportage.fr/chantier/) (pas de code, une seule version pour tous).
 // Seules les requêtes venant du site sont acceptées (en-tête Origin).
 // Toutes les lectures et écritures passent par cette fonction (clé serveur) ; les tables ne sont pas exposées.
 // Déploiement : « Verify JWT » désactivé.
@@ -11,7 +11,7 @@ const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-chantier-code",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const ORIGINES = /^(https:\/\/(www\.)?htportage\.fr|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
+const ORIGINES = /^(https:\/\/(www\.)?htportage\.fr|https:\/\/chantier\.harrypilot\.fr|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 function serverKey(): string {
   const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (legacy) return legacy;

@@ -11,15 +11,16 @@
 //   POST (déclencheur base, en-tête x-webhook-secret) INSERT mecalux_demandes → e-mail aux administrateurs : valider / refuser
 //   POST (déclencheur base, en-tête x-webhook-secret) INSERT mecalux_pf_evenements → e-mail du circuit des préfactures aux bonnes personnes
 //   POST (déclencheur base, en-tête x-webhook-secret) INSERT mecalux_fiche_evenements → fiche hebdomadaire (temps perdus, change requests) : signature du chef de projet Mecalux
-// Secrets partagés du projet : RESEND_API_KEY, NOTIFY_FROM, WEBHOOK_SECRET. « Verify JWT » désactivé.
+// Secrets partagés du projet : RESEND_API_KEY, NOTIFY_FROM, WEBHOOK_SECRET, MECALUX_SITE (facultatif). « Verify JWT » désactivé.
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const NOTIFY_FROM = Deno.env.get("NOTIFY_FROM") ?? "";
 const WEBHOOK_SECRET = Deno.env.get("WEBHOOK_SECRET") ?? "";
-const SITE = "https://www.htportage.fr/mecalux/";
-const ORIGINES = ["https://www.htportage.fr", "https://htportage.fr"];
+// Adresse du pilotage dans les e-mails : secret MECALUX_SITE (ex. https://mecalux.harrypilot.fr/), sinon l'ancienne adresse
+const SITE = (Deno.env.get("MECALUX_SITE") ?? "").trim().replace(/\/?$/, "/").replace(/^\/$/, "") || "https://www.htportage.fr/mecalux/";
+const ORIGINES = ["https://mecalux.harrypilot.fr", "https://www.htportage.fr", "https://htportage.fr"];
 
 function serverKey(): string {
   const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
