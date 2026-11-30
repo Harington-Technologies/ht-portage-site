@@ -527,3 +527,15 @@ begin
 end $function$;
 revoke all on function public.mecalux_pf_envoyer(text[], text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.mecalux_pf_envoyer(text[], text, text, jsonb) to service_role;
+
+-- ---------- Coûts des collaborateurs et marges (administrateurs seulement ; les montants ne sont jamais dans ce dépôt) ----------
+create table if not exists public.mecalux_couts (
+  ressource_id text primary key references public.mecalux_ressources(id) on delete cascade,
+  salaire_tnd numeric, cout_jour_eur numeric, maj_le timestamptz not null default now(), maj_par text);
+create table if not exists public.mecalux_couts_params (
+  id int primary key default 1 check (id = 1), coef numeric not null default 2, mois numeric not null default 13,
+  avantages_tnd numeric not null default 3120, jours numeric not null default 218, taux numeric not null default 3.36, maj_le timestamptz not null default now());
+alter table public.mecalux_couts enable row level security;
+alter table public.mecalux_couts_params enable row level security;
+create policy mecalux_couts_admin on public.mecalux_couts for all to authenticated using (public.mecalux_role() = 'admin') with check (public.mecalux_role() = 'admin');
+create policy mecalux_couts_params_admin on public.mecalux_couts_params for all to authenticated using (public.mecalux_role() = 'admin') with check (public.mecalux_role() = 'admin');
