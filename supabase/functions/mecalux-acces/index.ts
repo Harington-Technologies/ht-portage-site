@@ -5,7 +5,7 @@
 //   POST { action: "decider", d, decision, role? }                        → valide ou refuse (administrateur connecté avec double authentification) ;
 //                                                                      un refus supprime le compte s'il a été créé pour le pilotage (jamais un compte HT Portage)
 //   POST { action: "retirer", email }                              → retire l'accès et supprime le compte s'il a été créé pour le pilotage (administrateur)
-//   POST { action: "partager_prefactures", a: [emails], fichiers: [{chemin, nom}], mois, message? } → envoie les préfactures (PDF) et la restitution (Excel)
+//   POST { action: "partager_prefactures", a: [emails], fichiers: [{chemin, nom}], mois, message?, type?: "frais", periode? } → envoie les préfactures (PDF) et la restitution (Excel)
 //                                                                      à des membres de l'équipe (membre Harington connecté avec double authentification)
 //   POST { action: "reinit_mfa", email }                           → supprime la double authentification d'un membre (téléphone perdu ; administrateur)
 //   POST (déclencheur base, en-tête x-webhook-secret) INSERT mecalux_demandes → e-mail aux administrateurs : valider / refuser
@@ -263,8 +263,17 @@ async function partagerPrefactures(req: Request, b) {
     : P("Bonjour,") + P(`${esc(qui)} vous transmet ${nbPf > 1 ? `les ${nbPf} préfactures` : "la préfacture"}${esc(de)}${syn && rest ? ", leur synthèse et la restitution Mecalux" : syn ? " et leur synthèse" : rest ? " et la restitution Mecalux" : ""}, en ${pj.length > 1 ? "pièces jointes" : "pièce jointe"}.`) +
       `<ul style="margin:0 0 16px;padding-left:20px">${pj.map((x) => `<li>${esc(x.filename)}</li>`).join("")}</ul>` +
       P(`<span style="color:#6B7385;font-size:13px">Documents de travail, non valables comme factures.</span>`);
-  const html = gabarit(`Préfactures${de}`, corps, { texte: "Ouvrir le pilotage", url: SITE + "#prefactures" });
-  const ok = await envoyer(a, `Préfactures${periode ? " " + periode : ""} — envoyées par ${qui}`, html, { attachments: pj, reply_to: par.email });
+  // Préfacture des frais non refacturés (page Analyse des frais) : aucune préfacture du pilotage n'est jointe ni figée
+  const frais = b.type === "frais" && !pfIds.length;
+  const perF = String(b.periode ?? "").replace(/[<>]/g, "").slice(0, 80);
+  const corpsF = message ? corps
+    : P("Bonjour,") + P(`${esc(qui)} vous transmet la préfacture des frais de déplacement non refacturés${perF ? " (dépenses " + esc(perF) + ")" : ""}, en ${pj.length > 1 ? "pièces jointes" : "pièce jointe"}.`) +
+      `<ul style="margin:0 0 16px;padding-left:20px">${pj.map((x) => `<li>${esc(x.filename)}</li>`).join("")}</ul>` +
+      P(`<span style="color:#6B7385;font-size:13px">Document de travail, non valable comme facture.</span>`);
+  const html = frais
+    ? gabarit("Préfacture des frais", corpsF, { texte: "Ouvrir le pilotage", url: SITE + "#analyse-frais" })
+    : gabarit(`Préfactures${de}`, corps, { texte: "Ouvrir le pilotage", url: SITE + "#prefactures" });
+  const ok = await envoyer(a, frais ? `Préfacture des frais non refacturés — envoyée par ${qui}` : `Préfactures${periode ? " " + periode : ""} — envoyées par ${qui}`, html, { attachments: pj, reply_to: par.email });
   if (!ok) return json(req, { erreur: "L'envoi de l'e-mail a échoué. Réessayez." }, 502);
   console.log("Préfactures partagées", pj.length, "→", a.join(", "), "par", par.email);
   // Les préfactures validées passent à « Envoyée à Mecalux » ; leur PDF envoyé est conservé
