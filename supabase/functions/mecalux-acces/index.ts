@@ -7,6 +7,7 @@
 //   POST { action: "retirer", email }                              → retire l'accès et supprime le compte s'il a été créé pour le pilotage (administrateur)
 //   POST { action: "partager_prefactures", a: [emails], fichiers: [{chemin, nom}], mois, message?, type?: "frais", periode? } → envoie les préfactures (PDF) et la restitution (Excel)
 //                                                                      à des membres de l'équipe (membre Harington connecté avec double authentification)
+//   POST { action: "envoyer_cp", pf, a: [emails], message? }       → envoie la préfacture envoyée et le BDC aux chefs de projet Mecalux du projet (membre connecté)
 //   POST { action: "reinit_mfa", email }                           → supprime la double authentification d'un membre (téléphone perdu ; administrateur)
 //   POST (déclencheur base, en-tête x-webhook-secret) INSERT mecalux_demandes → e-mail aux administrateurs : valider / refuser
 //   POST (déclencheur base, en-tête x-webhook-secret) INSERT mecalux_pf_evenements → e-mail du circuit des préfactures aux bonnes personnes
@@ -289,6 +290,40 @@ async function partagerPrefactures(req: Request, b) {
   return json(req, { ok: true, n: pj.length, a, envoyees });
 }
 
+// Envoi de la préfacture et du bon de commande aux chefs de projet Mecalux (membre de l'équipe connecté, droits vérifiés en base)
+async function envoyerCp(req: Request, b) {
+  const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return json(req, { erreur: "Connexion requise." }, 401);
+  const { data: u, error: eu } = await admin.auth.getUser(jwt);
+  if (eu || !u?.user?.email) return json(req, { erreur: "Connexion requise." }, 401);
+  const moi = u.user.email.toLowerCase();
+  if (!(await autorise("mecalux-cp:" + moi, 20, 3600))) return json(req, { erreur: "Trop d'envois : réessayez plus tard." }, 429);
+  const user = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "", { global: { headers: { Authorization: "Bearer " + jwt } }, auth: { persistSession: false } });
+  const id = String(b.pf ?? "");
+  const a = [...new Set((Array.isArray(b.a) ? b.a : []).map((e) => String(e ?? "").trim().toLowerCase()).filter((e) => EMAIL_OK.test(e)))].slice(0, 10);
+  if (!a.length) return json(req, { erreur: "Choisissez au moins un chef de projet." }, 400);
+  const { data: v, error: ev } = await user.rpc("mecalux_pf_cp_verifier", { p_id: id, p_dest: a });
+  if (ev || !v) return json(req, { erreur: String(ev?.message ?? "Envoi refusé.").replace(/^.*?: /, "") }, 403);
+  const { data: m } = await admin.from("mecalux_equipe").select("nom").ilike("email", moi).maybeSingle();
+  const qui = m?.nom || moi;
+  const [an, mo] = String(v.mois).split("-"); const periode = `${MOIS[+mo - 1]} ${an}`;
+  const projet = [v.client, v.nom].filter(Boolean).join(" · ") + (v.site ? ` (${v.site})` : "");
+  const base = `${String(v.client ?? "")} ${String(v.site ?? v.nom ?? "")} ${v.mois}`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  const F = v.fichiers ?? {};
+  const pj = [await pieceJointe(F.pdf, `Préfacture ${base}.pdf`), await pieceJointe(F.bdc, `BDC ${v.bdc} ${base}.pdf`)].filter(Boolean);
+  if (!pj.length) return json(req, { erreur: "Ni la préfacture envoyée ni le bon de commande ne sont disponibles." }, 400);
+  const message = String(b.message ?? "").trim().slice(0, 2000);
+  const resume = `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;font-size:14px"><tr><td style="color:#6B7385;padding:3px 14px 3px 0">Projet</td><td><b>${esc(projet)}</b></td></tr><tr><td style="color:#6B7385;padding:3px 14px 3px 0">Période</td><td>${esc(periode)}</td></tr><tr><td style="color:#6B7385;padding:3px 14px 3px 0">Montant HT</td><td><b>${esc(eur(v.total))}</b></td></tr><tr><td style="color:#6B7385;padding:3px 14px 3px 0">Bon de commande</td><td><b>${esc(v.bdc)}</b></td></tr></table>`;
+  const corps = (message ? P(esc(message).replace(/\n/g, "<br>")) : P("Bonjour,") + P(`${esc(qui)} vous transmet la préfacture Harington ${/^[aeiouyàâéèêîôû]/i.test(periode) ? "d'" : "de "}${esc(periode)} et le bon de commande correspondant, en ${pj.length > 1 ? "pièces jointes" : "pièce jointe"}.`)) +
+    resume + `<ul style="margin:0 0 16px;padding-left:20px">${pj.map((x) => `<li>${esc(x.filename)}</li>`).join("")}</ul>`;
+  const ok = await envoyer(a, `Préfacture ${periode} et BDC ${v.bdc} — ${projet}`, gabarit("Préfacture et bon de commande", corps), { attachments: pj, reply_to: moi, cc: a.includes(moi) ? [] : [moi] });
+  if (!ok) return json(req, { erreur: "L'envoi de l'e-mail a échoué. Réessayez." }, 502);
+  const { error: ej } = await user.rpc("mecalux_pf_cp_journal", { p_id: id, p_dest: a });
+  if (ej) console.error("journal envoi CP", ej);
+  console.log("Préfacture envoyée aux CP", id, "→", a.join(", "), "par", moi);
+  return json(req, { ok: true, a, n: pj.length });
+}
+
 async function decider(req: Request, b) {
   const { data: d } = await admin.from("mecalux_demandes").select("*").eq("id", b.d).maybeSingle();
   if (!d) return json(req, { erreur: "Demande introuvable." }, 404);
@@ -416,6 +451,7 @@ Deno.serve(async (req) => {
     }
     if (b.action === "decider") return await decider(req, b);
     if (b.action === "partager_prefactures") return await partagerPrefactures(req, b);
+    if (b.action === "envoyer_cp") return await envoyerCp(req, b);
   } catch (e) { console.error(e); return json(req, { erreur: "Erreur inattendue. Réessayez." }, 500); }
   return json(req, { erreur: "Action inconnue." }, 400);
 });
