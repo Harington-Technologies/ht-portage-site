@@ -123,9 +123,16 @@ async function etapePrefacture(ev) {
         P(`${C.adv_mecalux?.nom ? esc(C.adv_mecalux.nom) + ", merci" : "Merci"} de la valider dans le pilotage en indiquant le numéro du bon de commande, ou de la refuser avec un commentaire.`);
       bouton = { texte: "Valider la préfacture", url: lien }; pj = [await pieceJointe(F.pdf, nomF("Préfacture"))]; break;
     case "mecalux_valider":
-      to = adv; cc = prep; titre = "Bon de commande reçu";
-      corps = P(`Bonjour${C.adv?.nom ? " " + esc(C.adv.nom) : ""},`) + P("Mecalux a validé la préfacture et transmis le bon de commande : vous pouvez facturer.") + resume + com;
-      bouton = { texte: "Facturer", url: lien }; pj = [await pieceJointe(F.bdc, nomF("BDC " + (pf.bdc ?? "")))]; break;
+    {
+      to = adv; cc = prep; titre = "Nouveau bon de commande";
+      const { data: qui } = ev.par_email ? await admin.from("mecalux_equipe").select("nom").ilike("email", ev.par_email).maybeSingle() : { data: null };
+      const par = qui?.nom || ev.par_email || "Mecalux";
+      pj = [await pieceJointe(F.bdc, nomF("BDC " + (pf.bdc ?? "")))];
+      corps = P(`Bonjour${C.adv?.nom ? " " + esc(String(C.adv.nom).split(/\s+/)[0].replace(/^./, (c) => c.toUpperCase()).replace(/^(.)(.*)$/, (_, x, y) => x + y.toLowerCase())) : ""},`) +
+        P(`${esc(par)} vient d'ajouter le bon de commande <b>${esc(pf.bdc ?? "")}</b> dans le pilotage Mecalux. Vous pouvez le récupérer et facturer.`) + resume + com +
+        P(pj[0] ? "Le bon de commande est en pièce jointe." : "Le bon de commande n'a pas pu être joint : récupérez-le dans le pilotage.");
+      bouton = { texte: "Voir la préfacture et facturer", url: lien }; break;
+    }
     case "mecalux_refuser":
       to = adv; cc = prep; titre = "Préfacture refusée par Mecalux";
       corps = P("Mecalux a refusé la préfacture.") + resume + com; bouton = { texte: "Voir la préfacture", url: lien }; break;
