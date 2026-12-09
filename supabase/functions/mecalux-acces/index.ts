@@ -124,7 +124,7 @@ async function etapePrefacture(ev) {
       bouton = { texte: "Valider la préfacture", url: lien }; pj = [await pieceJointe(F.pdf, nomF("Préfacture"))]; break;
     case "mecalux_valider":
     {
-      to = adv; cc = prep; titre = "Nouveau bon de commande";
+      to = adv; cc = []; titre = "Nouveau bon de commande";
       const { data: qui } = ev.par_email ? await admin.from("mecalux_equipe").select("nom").ilike("email", ev.par_email).maybeSingle() : { data: null };
       const par = qui?.nom || ev.par_email || "Mecalux";
       pj = [await pieceJointe(F.bdc, nomF("BDC " + (pf.bdc ?? "")))];
