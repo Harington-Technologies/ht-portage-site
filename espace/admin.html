@@ -52,6 +52,8 @@
             <label class="check" style="font-size:14px"><input type="checkbox" id="crm-relancer">À relancer aujourd'hui</label>
           </div>
           <div class="row-actions">
+            <button class="btn btn--rose btn--sm" type="button" id="crm-csv" title="Export CSV des candidats Boond (ou tout fichier avec nom, e-mail, téléphone)">Importer un fichier CSV</button>
+            <input type="file" id="crm-csv-fichier" accept=".csv,text/csv" hidden>
             <button class="btn btn--light btn--sm" type="button" id="crm-importer" title="Crée un lead pour chaque simulation, contact, alerte, candidature et cooptation reçus sur le site (une seule fois chacun)">Importer les demandes du site</button>
             <button class="btn btn--dark btn--sm" type="button" id="crm-nouveau">Nouveau lead</button>
           </div>
@@ -239,6 +241,25 @@
   </div>
 </dialog>
 
+<dialog class="modal" id="dlg-csv" aria-labelledby="csv-titre" style="max-width:1100px;width:96vw">
+  <div class="modal__inner" style="max-width:1100px">
+    <div class="modal__head">
+      <div><p class="eyebrow" style="margin:0 0 4px">/Import CSV/</p><h2 id="csv-titre" style="font-size:22px;color:var(--navy-900)">Candidats à appeler</h2><p class="small" id="csv-sous" style="font-size:14px"></p></div>
+      <button class="icon-btn" type="button" data-fermer aria-label="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="toolbar" style="gap:10px;margin-bottom:12px">
+      <label class="small" for="csv-resp" style="font-weight:600;color:var(--ink)">Responsable</label>
+      <select class="select" id="csv-resp" style="width:auto"></select>
+      <label class="small" for="csv-date" style="font-weight:600;color:var(--ink)">Premier appel le</label>
+      <input class="input" id="csv-date" type="date" style="width:auto">
+      <button class="link-btn" type="button" id="csv-tout">Tout cocher</button>
+      <button class="link-btn" type="button" id="csv-rien">Tout décocher</button>
+    </div>
+    <div id="csv-apercu"></div>
+    <div class="actions-row"><p class="form-status" id="csv-statut" role="status" aria-live="polite"></p><div class="row-actions"><button class="btn btn--light btn--sm" type="button" data-fermer>Annuler</button><button class="btn btn--dark btn--sm" type="button" id="csv-valider">Importer</button></div></div>
+  </div>
+</dialog>
+
 <dialog class="modal" id="dlg-lead" aria-labelledby="lead-titre">
   <div class="modal__inner" style="max-width:980px">
     <div class="modal__head">
@@ -320,6 +341,6 @@
 <script src="../assets/js/espace-vsp.js?v=20261109k"></script>
 <script src="../assets/js/espace-frais-admin.js?v=20261109j"></script>
 <script src="../assets/js/espace-reporting-admin.js?v=20261106h"></script>
-<script src="../assets/js/espace-crm.js?v=20261218a"></script>
+<script src="../assets/js/espace-crm.js?v=20261218c"></script>
 </body>
 </html>

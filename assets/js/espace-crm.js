@@ -274,6 +274,186 @@
     charger();
   });
 
+  // =====================================================================
+  // Import d'un fichier CSV (export des candidats Boond, ou tout fichier avec nom / e-mail / téléphone).
+  // Les doublons ne sont jamais importés : même référence Boond, même e-mail ou même téléphone
+  // qu'un lead existant, ou déjà présent plus haut dans le fichier.
+  // =====================================================================
+  var dlgCsv = document.getElementById('dlg-csv'), inCsv = document.getElementById('crm-csv-fichier');
+  var csvLignes = [];
+
+  // Lecture CSV : séparateur ; ou , (détecté), champs entre guillemets sur plusieurs lignes
+  function parseCsv(txt) {
+    var premiere = txt.split(/\r?\n/)[0] || '';
+    var sep = (premiere.match(/;/g) || []).length >= (premiere.match(/,/g) || []).length ? ';' : ',';
+    var rows = [], row = [], champ = '', guil = false;
+    for (var i = 0; i < txt.length; i++) {
+      var c = txt[i];
+      if (guil) {
+        if (c === '"') { if (txt[i + 1] === '"') { champ += '"'; i++; } else guil = false; }
+        else champ += c;
+      } else if (c === '"') guil = true;
+      else if (c === sep) { row.push(champ); champ = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && txt[i + 1] === '\n') i++;
+        row.push(champ); champ = '';
+        if (row.some(function (v) { return v.trim() !== ''; })) rows.push(row);
+        row = [];
+      } else champ += c;
+    }
+    row.push(champ);
+    if (row.some(function (v) { return v.trim() !== ''; })) rows.push(row);
+    return rows;
+  }
+  // Fichier en UTF-8 ou en Windows-1252 (export Boond / Excel)
+  function decoder(buf) {
+    var t = new TextDecoder('utf-8').decode(buf);
+    if (t.indexOf('\uFFFD') >= 0) t = new TextDecoder('windows-1252').decode(buf);
+    return t.replace(/^\uFEFF/, '');
+  }
+  function colonne(entetes, noms) {
+    var n = entetes.map(norm);
+    for (var i = 0; i < noms.length; i++) { var k = n.indexOf(norm(noms[i])); if (k >= 0) return k; }
+    for (var j = 0; j < noms.length; j++) { var p = n.findIndex(function (h) { return h.indexOf(norm(noms[j])) === 0; }); if (p >= 0) return p; }
+    return -1;
+  }
+  function dateFr(v) { var m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(String(v || '').trim()); return m ? m[3] + '-' + m[2] + '-' + m[1] : null; }
+  function chiffres(t) { return String(t || '').replace(/\D/g, '').slice(-9); }
+
+  function convertir(rows) {
+    var h = rows[0], C = {
+      ref: colonne(h, ['Référence interne', 'Reference', 'ID Boond', 'ID']),
+      prenom: colonne(h, ['Prénom', 'Prenom', 'First name']),
+      nom: colonne(h, ['Nom', 'Last name', 'Nom complet']),
+      titre: colonne(h, ['Titre', 'Métier', 'Poste', 'Title']),
+      comp: colonne(h, ['Compétences', 'Competences', 'Skills']),
+      email: colonne(h, ['Email 1', 'Email', 'E-mail', 'Mail']),
+      email2: colonne(h, ['Email 2']),
+      tel: colonne(h, ['Téléphone 1', 'Téléphone', 'Telephone', 'Mobile', 'Tel']),
+      tel2: colonne(h, ['Téléphone 2']),
+      ville: colonne(h, ['Ville', 'City']),
+      dispo: colonne(h, ['Disponibilité', 'Disponibilite']),
+      mobilite: colonne(h, ['Mobilité']),
+      etape: colonne(h, ['Étape', 'Etape']),
+      rh: colonne(h, ['Responsable RH']),
+      tjmMin: colonne(h, ['Tarif journalier HT souhaité - Minimum', 'TJM']),
+      tjmMax: colonne(h, ['Tarif journalier HT souhaité - Maximum']),
+      maj: colonne(h, ['Date de mise à jour', 'Date de mise a jour']),
+      com: colonne(h, ['Commentaires (informations)', 'Commentaires', 'Notes'])
+    };
+    if (C.nom < 0 || (C.email < 0 && C.tel < 0)) throw new Error('Colonnes introuvables : il faut au moins « Nom » et « Email » ou « Téléphone ».');
+    function v(r, k) { return C[k] >= 0 ? String(r[C[k]] || '').trim() : ''; }
+    var deuxAns = new Date(); deuxAns.setFullYear(deuxAns.getFullYear() - 2);
+    var vusRef = {}, vusMail = {}, vusTel = {};
+    leads.forEach(function (l) {
+      if (l.boond_ref) vusRef[l.boond_ref.toUpperCase()] = l.nom;
+      if (l.email) vusMail[l.email] = l.nom;
+      var t = chiffres(l.telephone); if (t.length === 9) vusTel[t] = l.nom;
+    });
+    return rows.slice(1).map(function (r) {
+      var nom = [v(r, 'prenom'), v(r, 'nom')].filter(Boolean).join(' ').replace(/\s+/g, ' ');
+      var email = (v(r, 'email') || v(r, 'email2')).toLowerCase();
+      var tel = v(r, 'tel') || v(r, 'tel2');
+      var ref = v(r, 'ref');
+      var tjm = Math.max(Number(v(r, 'tjmMax').replace(',', '.')) || 0, Number(v(r, 'tjmMin').replace(',', '.')) || 0);
+      var maj = dateFr(v(r, 'maj'));
+      var l = {
+        nom: nom.slice(0, 160), email: email || null, telephone: tel ? tel.slice(0, 25) : null,
+        metier: v(r, 'titre').slice(0, 200) || null, competences: v(r, 'comp').replace(/\s+/g, ' ').slice(0, 2000) || null,
+        ville: v(r, 'ville').slice(0, 100) || null, tjm: tjm > 0 && tjm <= 5000 ? Math.round(tjm) : null,
+        boond_ref: ref ? ref.slice(0, 300) : null, source: 'boond', etape: 'a_contacter',
+        notes: [
+          v(r, 'etape') ? 'Boond : ' + v(r, 'etape') : '',
+          v(r, 'rh') ? 'Responsable RH Boond : ' + v(r, 'rh') : '',
+          v(r, 'dispo') ? 'Disponibilité : ' + v(r, 'dispo') : '',
+          v(r, 'mobilite') ? 'Mobilité : ' + v(r, 'mobilite') : '',
+          maj ? 'Mis à jour dans Boond le ' + dateCourte(maj) : '',
+          v(r, 'com')
+        ].filter(Boolean).join('\n').slice(0, 5000) || null
+      };
+      // Doublons : jamais importés
+      var t9 = chiffres(tel), doublon = '';
+      if (!nom) doublon = 'Nom manquant';
+      else if (!email && t9.length < 9) doublon = 'Ni e-mail ni téléphone';
+      else if (ref && vusRef[ref.toUpperCase()]) doublon = 'Déjà dans le pipeline (' + vusRef[ref.toUpperCase()] + ')';
+      else if (email && vusMail[email]) doublon = 'Déjà dans le pipeline (' + vusMail[email] + ')';
+      else if (t9.length === 9 && vusTel[t9]) doublon = 'Déjà dans le pipeline (' + vusTel[t9] + ')';
+      if (!doublon) { if (ref) vusRef[ref.toUpperCase()] = nom + ', plus haut dans le fichier'; if (email) vusMail[email] = nom + ', plus haut dans le fichier'; if (t9.length === 9) vusTel[t9] = nom + ', plus haut dans le fichier'; }
+      return { lead: l, refus: doublon, ancien: maj && new Date(maj) < deuxAns, etapeBoond: v(r, 'etape'), coche: !doublon && !(maj && new Date(maj) < deuxAns) };
+    });
+  }
+
+  function rendreCsv() {
+    var n = csvLignes.filter(function (x) { return !x.refus; }).length, dbl = csvLignes.length - n;
+    document.getElementById('csv-sous').textContent = csvLignes.length + ' ligne' + (csvLignes.length > 1 ? 's' : '') + ' lue' + (csvLignes.length > 1 ? 's' : '') + ' · ' + n + ' nouveau' + (n > 1 ? 'x' : '') + (dbl ? ' · ' + dbl + ' doublon' + (dbl > 1 ? 's' : '') + ' ou incomplet' + (dbl > 1 ? 's' : '') + ', non importé' + (dbl > 1 ? 's' : '') : '');
+    document.getElementById('csv-apercu').innerHTML = '<div class="table-wrap" style="max-height:52vh;overflow:auto"><table class="table" style="min-width:820px"><thead><tr><th scope="col"><span class="visually-hidden">Importer</span></th><th scope="col">Candidat</th><th scope="col">Métier</th><th scope="col">Contact</th><th scope="col">Boond</th><th scope="col">Contrôle</th></tr></thead><tbody>' +
+      csvLignes.map(function (x, i) {
+        var l = x.lead;
+        return '<tr' + (x.refus ? ' style="opacity:.55"' : '') + '><td><input type="checkbox" data-i="' + i + '"' + (x.coche ? ' checked' : '') + (x.refus ? ' disabled' : '') + ' aria-label="Importer ' + esc(l.nom) + '"></td>' +
+          '<td><strong>' + esc(l.nom || '—') + '</strong>' + (l.ville ? '<br><span class="small">' + esc(l.ville) + '</span>' : '') + '</td>' +
+          '<td class="small">' + esc((l.metier || '').slice(0, 70)) + '</td>' +
+          '<td class="small">' + esc([l.telephone, l.email].filter(Boolean).join(' · ')) + '</td>' +
+          '<td class="small">' + esc([l.boond_ref, x.etapeBoond].filter(Boolean).join(' · ')) + '</td>' +
+          '<td>' + (x.refus ? '<span class="tag tag--muted">' + esc(x.refus) + '</span>' : x.ancien ? '<span class="tag tag--manque">Contact de plus de 2 ans</span>' : '<span class="tag tag--ok">Nouveau</span>') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      (csvLignes.some(function (x) { return x.ancien && !x.refus; }) ? '<p class="small" style="margin-top:8px">Les candidats sans mise à jour depuis plus de 2 ans sont décochés : la CNIL recommande de ne plus utiliser ces CV.</p>' : '');
+    majBoutonCsv();
+  }
+  function majBoutonCsv() {
+    var n = csvLignes.filter(function (x) { return x.coche && !x.refus; }).length;
+    var b = document.getElementById('csv-valider'); b.disabled = !n;
+    b.textContent = n ? 'Importer ' + n + ' candidat' + (n > 1 ? 's' : '') : 'Importer';
+  }
+  document.getElementById('csv-apercu').addEventListener('change', function (e) {
+    var c = e.target.closest('[data-i]'); if (c) { csvLignes[Number(c.dataset.i)].coche = c.checked; majBoutonCsv(); }
+  });
+  document.getElementById('csv-tout').addEventListener('click', function () { csvLignes.forEach(function (x) { if (!x.refus) x.coche = true; }); rendreCsv(); });
+  document.getElementById('csv-rien').addEventListener('click', function () { csvLignes.forEach(function (x) { x.coche = false; }); rendreCsv(); });
+  dlgCsv.addEventListener('click', function (e) { if (e.target.closest('[data-fermer]')) dlgCsv.close(); });
+
+  document.getElementById('crm-csv').addEventListener('click', function () { inCsv.value = ''; inCsv.click(); });
+  inCsv.addEventListener('change', async function () {
+    var fichier = inCsv.files[0]; if (!fichier) return;
+    E.setStatus(statut, 'Lecture du fichier…');
+    try {
+      if (!charge) { charge = true; await charger(); } else await charger(); // doublons contrôlés sur le pipeline à jour
+      var rows = parseCsv(decoder(await fichier.arrayBuffer()));
+      if (rows.length < 2) throw new Error('Le fichier est vide.');
+      if (rows.length > 2001) throw new Error('2 000 lignes au maximum par import.');
+      csvLignes = convertir(rows);
+    } catch (er) { E.setStatus(statut, er.message, 'error'); return; }
+    E.setStatus(statut, '');
+    var sel = document.getElementById('csv-resp');
+    sel.innerHTML = '<option value="">—</option>' + admins.map(function (a) { return '<option value="' + a.id + '">' + esc(a.nom) + '</option>'; }).join('');
+    sel.value = moi || '';
+    document.getElementById('csv-date').value = auj();
+    E.setStatus(document.getElementById('csv-statut'), '');
+    rendreCsv();
+    if (dlgCsv.showModal) dlgCsv.showModal(); else dlgCsv.setAttribute('open', '');
+  });
+
+  document.getElementById('csv-valider').addEventListener('click', async function () {
+    var st = document.getElementById('csv-statut'), b = this;
+    var choix = csvLignes.filter(function (x) { return x.coche && !x.refus; });
+    if (!choix.length) return;
+    var resp = document.getElementById('csv-resp').value || null, le = document.getElementById('csv-date').value || auj();
+    b.disabled = true; E.setStatus(st, 'Import en cours…');
+    var donnees = choix.map(function (x) { return Object.assign({}, x.lead, { responsable: resp, prochaine_action: 'Premier appel', prochaine_action_le: le }); });
+    var crees = [];
+    for (var i = 0; i < donnees.length; i += 200) {
+      var r = await db.from('crm_leads').insert(donnees.slice(i, i + 200)).select('id');
+      if (r.error) { b.disabled = false; E.setStatus(st, E.errText(r.error) + (crees.length ? ' (' + crees.length + ' déjà importés)' : ''), 'error'); return; }
+      crees = crees.concat(r.data || []);
+    }
+    var acts = crees.map(function (x) { return { lead_id: x.id, type: 'etape', resultat: 'a_contacter', contenu: 'Importé depuis le fichier « ' + (inCsv.files[0] ? inCsv.files[0].name : 'CSV') + ' »' }; });
+    for (var j = 0; j < acts.length; j += 200) await db.from('crm_activites').insert(acts.slice(j, j + 200));
+    dlgCsv.close();
+    filtreEtape = 'a_contacter';
+    await charger();
+    E.setStatus(statut, crees.length + ' candidat' + (crees.length > 1 ? 's' : '') + ' importé' + (crees.length > 1 ? 's' : '') + ', à appeler à partir du ' + dateCourte(le) + '.', 'ok');
+    pastille();
+  });
+
   // Pastille du menu : leads à relancer
   async function pastille() {
     var r = await db.from('crm_leads').select('id', { count: 'exact', head: true })
