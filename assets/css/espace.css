@@ -337,3 +337,16 @@ a.etape:hover { box-shadow: 0 0 0 3px rgba(193,135,161,.35); }
 .pil-tops ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
 .pil-tops li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--tint); padding-bottom: 4px; }
 @media (max-width: 600px) { .pil-etape { grid-template-columns: 1fr 48px; } .pil-etape .pil-jauge { grid-column: 1 / -1; grid-row: 2; } .pil-chiffres { grid-template-columns: 1fr; } }
+
+/* Pipeline candidats (CRM) */
+.crm-fiche { display: grid; gap: 28px; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+.crm-fiche:has(.crm-histo[hidden]) { grid-template-columns: 1fr; }
+@media (max-width: 860px) { .crm-fiche { grid-template-columns: 1fr; } }
+.crm-histo { background: var(--bg, #F3F5F8); border-radius: 16px; padding: 18px; }
+.crm-act { border-left: 3px solid var(--tint); padding: 4px 0 10px 12px; margin-bottom: 6px; font-size: 14px; }
+.crm-act--etape { border-left-color: var(--rose); }
+.crm-act__tete { font-size: 13px; color: var(--muted); }
+.crm-act__tete strong { color: var(--navy-900); }
+.crm-act p { margin: 4px 0 0; white-space: pre-wrap; }
+.crm-retard { color: #B42318; font-weight: 600; }
+.crm-auj { color: #B45309; font-weight: 600; }
