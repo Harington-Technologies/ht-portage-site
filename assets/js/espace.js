@@ -98,12 +98,14 @@
     demandes: '<path d="M4 5h16v11H8l-4 4z"/>',
     offres: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12h18"/>',
     journal: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    crm: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>'
+    crm: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
+    formation: '<path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5z"/><path d="M4 20.5A2.5 2.5 0 016.5 18H20v3H6.5A2.5 2.5 0 014 20.5zM9 8h7M9 11.5h5"/>'
   };
   // Menu de l'administration (sections de admin.html)
   var PAGES_ADMIN = [
     ['accueil', 'apercu', 'Vue d’ensemble'],
     ['crm', 'pipeline', 'Pipeline candidats'],
+    ['formation', 'formation', 'Formation commerciale'],
     ['ambassadeur', 'consultants', 'Consultants'],
     ['valider', 'a-valider', 'Dossiers à valider'],
     ['contrats', 'signatures', 'Contrats et signatures'],

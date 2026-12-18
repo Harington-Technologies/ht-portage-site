@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;1,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/css/style.css?v=20261108b">
-<link rel="stylesheet" href="../assets/css/espace.css?v=20261218a">
+<link rel="stylesheet" href="../assets/css/espace.css?v=20261218b">
 </head>
 <body data-page="admin">
 <div class="app">
@@ -63,6 +63,26 @@
         <div id="crm-liste"><p class="loading">Chargement…</p></div>
       </div>
     </section>
+
+    <section class="admin-section" id="formation" data-titre="Formation commerciale" data-sous="Kit de prospection et livret d'accueil des nouveaux arrivants : des fiches que toute l'équipe enrichit au fil des appels et des arrivées." aria-label="Formation commerciale" hidden>
+      <div class="toolbar" style="justify-content:space-between;margin-bottom:16px">
+        <div class="tabs" id="fo-cats" role="tablist" style="min-width:min(420px,100%)">
+          <button type="button" role="tab" data-cat="prospection" aria-selected="true">Kit de prospection</button>
+          <button type="button" role="tab" data-cat="onboarding" aria-selected="false">Livret d'accueil</button>
+        </div>
+        <div class="row-actions">
+          <button class="btn btn--light btn--sm" type="button" id="fo-imprimer">Imprimer le kit</button>
+          <button class="btn btn--light btn--sm" type="button" id="fo-modifier" disabled>Modifier la fiche</button>
+          <button class="btn btn--dark btn--sm" type="button" id="fo-nouveau">Nouvelle fiche</button>
+        </div>
+      </div>
+      <p class="form-status" id="fo-statut" role="status" aria-live="polite"></p>
+      <div class="fo-grille">
+        <nav class="box fo-nav" id="fo-liste" aria-label="Fiches"></nav>
+        <div class="box" id="fo-vue"><p class="small">Chargement…</p></div>
+      </div>
+    </section>
+
 
     <section class="admin-section box" id="consultants" data-titre="Consultants et candidats" data-sous="Tous les comptes de l'espace : statut, dossier, ID VSP et fiche détaillée." aria-label="Consultants et candidats" hidden>
       <details class="dossier" id="reprise" style="margin-bottom:20px">
@@ -260,6 +280,36 @@
   </div>
 </dialog>
 
+<dialog class="modal" id="dlg-fiche" aria-labelledby="fiche-titre">
+  <div class="modal__inner" style="max-width:980px">
+    <div class="modal__head">
+      <div><p class="eyebrow" style="margin:0 0 4px">/Formation/</p><h2 id="fiche-titre" style="font-size:22px;color:var(--navy-900)">Nouvelle fiche</h2></div>
+      <button class="icon-btn" type="button" data-fermer aria-label="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <form id="form-fiche" novalidate>
+      <input type="hidden" name="edit_id">
+      <div class="grid-form">
+        <div class="field full"><label for="fi-titre">Titre</label><input class="input" id="fi-titre" name="titre" required maxlength="200"></div>
+        <div class="field"><label for="fi-cat">Rubrique</label><select class="select" id="fi-cat" name="categorie"></select></div>
+        <div class="field"><label for="fi-ordre">Position <span class="hint">(1 = en premier)</span></label><input class="input" id="fi-ordre" name="ordre" type="number" min="0" max="999"></div>
+        <div class="field full">
+          <div class="toolbar" style="justify-content:space-between;margin-bottom:8px">
+            <label for="fi-contenu" style="margin:0">Contenu</label>
+            <div class="chips" id="fiche-onglets"><button type="button" class="chip" data-mode="texte" aria-pressed="true" aria-selected="true">Texte</button><button type="button" class="chip" data-mode="apercu" aria-selected="false">Aperçu</button></div>
+          </div>
+          <textarea class="input" id="fi-contenu" name="contenu" rows="20" maxlength="100000" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.5"></textarea>
+          <div id="fiche-apercu" class="fo-apercu" hidden></div>
+          <p class="hint" style="margin-top:6px">Mise en forme : <code>## Titre</code>, <code>**gras**</code>, <code>- liste</code>, <code>1. liste numérotée</code>, <code>- [ ] case à cocher</code>, <code>&gt; citation</code>, tableaux <code>| a | b |</code>, liens <code>[texte](https://…)</code>.</p>
+        </div>
+      </div>
+      <p class="form-status" id="fiche-statut" role="status" aria-live="polite"></p>
+      <div class="row-actions" style="justify-content:space-between;margin-top:12px">
+        <button class="btn btn--danger btn--sm" type="button" id="fiche-suppr" hidden>Supprimer</button>
+        <div class="row-actions"><button class="btn btn--light btn--sm" type="button" data-fermer>Annuler</button><button class="btn btn--dark btn--sm" type="submit">Enregistrer</button></div>
+      </div>
+    </form>
+  </div>
+</dialog>
 <dialog class="modal" id="dlg-lead" aria-labelledby="lead-titre">
   <div class="modal__inner" style="max-width:980px">
     <div class="modal__head">
@@ -334,7 +384,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../assets/js/config.js?v=20261108b"></script>
-<script src="../assets/js/espace.js?v=20261218a"></script>
+<script src="../assets/js/espace.js?v=20261218b"></script>
 <script src="../assets/js/espace-admin.js?v=20261108b"></script>
 <script src="../assets/js/cv-ht.js?v=20261108b"></script>
 <script src="../assets/js/espace-admin-plus.js?v=20261108b"></script>
@@ -342,5 +392,6 @@
 <script src="../assets/js/espace-frais-admin.js?v=20261109j"></script>
 <script src="../assets/js/espace-reporting-admin.js?v=20261106h"></script>
 <script src="../assets/js/espace-crm.js?v=20261218c"></script>
+<script src="../assets/js/espace-formation.js?v=20261218a"></script>
 </body>
 </html>
