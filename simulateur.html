@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=20261108b">
+<link rel="stylesheet" href="assets/css/style.css?v=20261229a">
 <link rel="canonical" href="https://www.htportage.fr/simulateur.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Simulateur de revenus — HT Portage">
@@ -53,8 +53,8 @@
       <div class="sim__controls">
         <div>
           <div class="range-head"><label for="tjm">Taux journalier (TJM)</label><output id="tjm-out" for="tjm">600 €</output></div>
-          <input id="tjm" type="range" min="200" max="1500" step="10" value="600">
-          <div class="range-scale"><span>200 €</span><span>1 500 €</span></div>
+          <input id="tjm" type="range" min="150" max="1500" step="10" value="600">
+          <div class="range-scale"><span>150 €</span><span>1 500 €</span></div>
         </div>
         <div>
           <div class="range-head"><label for="jours">Jours travaillés par mois</label><output id="jours-out" for="jours">19 j</output></div>
@@ -73,8 +73,25 @@
         </div>
         <div>
           <div class="range-head"><label for="pas">Taux de prélèvement à la source <span class="hint">(facultatif)</span></label><output id="pas-out" for="pas">—</output></div>
-          <input id="pas" type="range" min="0" max="30" step="0.5" value="0">
+          <input id="pas" type="range" min="0" max="30" step="0.1" value="0">
           <div class="range-scale"><span>Non renseigné</span><span>30 %</span></div>
+          <details class="impot-estim" id="impot-estim">
+            <summary>Je ne connais pas mon taux : l'estimer</summary>
+            <div class="impot-estim__champs">
+              <div class="field"><label for="ie-situation">Situation</label>
+                <select class="select" id="ie-situation">
+                  <option value="seul">Seul(e)</option>
+                  <option value="isole">Seul(e) avec enfants à charge</option>
+                  <option value="couple">En couple, marié(e) ou pacsé(e)</option>
+                </select></div>
+              <div class="field"><label for="ie-enfants">Enfants à charge</label>
+                <select class="select" id="ie-enfants"><option value="0">Aucun</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+              <div class="field" id="ie-conjoint-b" hidden><label for="ie-conjoint">Salaires nets annuels du conjoint <span class="hint">(facultatif)</span></label>
+                <input class="input" id="ie-conjoint" type="number" min="0" max="1000000" step="1000" inputmode="numeric" placeholder="Ex. : 35000"></div>
+            </div>
+            <p class="impot-estim__res" id="ie-res" aria-live="polite"></p>
+            <p class="small">Estimation indicative avec le barème 2026 de l'impôt sur le revenu : abattement de 10 %, quotient familial et décote, sans autres revenus ni réductions d'impôt. Votre taux réel figure dans votre espace sur impots.gouv.fr.</p>
+          </details>
         </div>
         <div>
           <p style="margin: 0 0 12px; font-weight: 600; font-size: 17px" id="periode-label">Affichage</p>
@@ -266,6 +283,6 @@
 <script src="assets/js/captcha.js?v=20261108b"></script>
 <script src="assets/js/main.js?v=20261108b"></script>
 <script src="assets/js/calcul-portage.js?v=20261108b"></script>
-<script src="assets/js/simulateur.js?v=20261108b"></script>
+<script src="assets/js/simulateur.js?v=20261229a"></script>
 </body>
 </html>

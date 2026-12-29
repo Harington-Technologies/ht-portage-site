@@ -19,6 +19,54 @@
     if (el) el.value = value;
   }
 
+
+  // Estimation du taux de prélèvement à la source (barème 2026, revenus 2025 : loi de finances pour 2026)
+  var IR = {
+    tranches: [[11600, 0], [29579, 0.11], [84577, 0.30], [181917, 0.41], [Infinity, 0.45]],
+    abattement: 0.10, abattementMax: 14426,   // plafond de l abattement de 10 % : seuls les très hauts salaires sont concernés
+    demiPart: 1807, parentIsole: 4262,
+    decote: { seul: [897, 1982], couple: [1483, 3277] }, decoteTaux: 0.4525
+  };
+  function bareme(rni, parts) {
+    var q = rni / parts, impot = 0, bas = 0;
+    IR.tranches.forEach(function (t) { if (q > bas) impot += (Math.min(q, t[0]) - bas) * t[1]; bas = t[0]; });
+    return impot * parts;
+  }
+  function estimerTaux(niAnnuel, situation, enfants, conjoint) {
+    var couple = situation === 'couple', isole = situation === 'isole' && enfants > 0;
+    var revenus = niAnnuel + (couple ? Math.max(0, conjoint || 0) : 0);
+    if (revenus <= 0) return { taux: 0, impot: 0 };
+    var abat = function (x) { return x - Math.min(x * IR.abattement, IR.abattementMax); };
+    var rni = abat(niAnnuel) + (couple ? abat(Math.max(0, conjoint || 0)) : 0);
+    var base = couple ? 2 : 1;
+    var partsEnfants = 0;
+    for (var k = 1; k <= enfants; k++) partsEnfants += k <= 2 ? 0.5 : 1;
+    var parts = base + partsEnfants + (isole ? 0.5 : 0);
+    var impot = bareme(rni, parts);
+    // Plafonnement du quotient familial
+    var demiParts = (parts - base) * 2, plafond;
+    if (isole) plafond = IR.parentIsole + Math.max(0, demiParts - 2) * IR.demiPart;
+    else plafond = demiParts * IR.demiPart;
+    impot = Math.max(impot, bareme(rni, base) - plafond);
+    // Décote des foyers peu imposés
+    var d = IR.decote[couple ? 'couple' : 'seul'];
+    if (impot < d[1]) impot = Math.max(0, impot - Math.max(0, d[0] - IR.decoteTaux * impot));
+    return { taux: impot / revenus, impot: impot };
+  }
+  var estim = document.getElementById('impot-estim');
+  var ieSit = document.getElementById('ie-situation'), ieEnf = document.getElementById('ie-enfants'), ieConj = document.getElementById('ie-conjoint');
+  function appliquerEstimation(t, j) {
+    if (!estim || !estim.open) return;
+    document.getElementById('ie-conjoint-b').hidden = ieSit.value !== 'couple';
+    var ni = C.calculer({ tjm: t, jours: j, frais: Number(frais.value), pas: 0 }).netImposable * 12;
+    var e = estimerTaux(ni, ieSit.value, Number(ieEnf.value), Number(ieConj.value));
+    var taux = Math.min(30, Math.round(e.taux * 1000) / 10);
+    pas.value = String(taux);
+    document.getElementById('ie-res').innerHTML = taux > 0
+      ? 'Taux estimé : <strong>' + pct(taux / 100) + '</strong> · impôt annuel estimé du foyer : ' + eur(e.impot)
+      : 'Taux estimé : <strong>0 %</strong>, pas d\'impôt sur le revenu estimé pour votre foyer.';
+  }
+
   // Les frais se règlent en euros ; le plafond (fixé dans calcul-portage.js) n'est jamais affiché en pourcentage.
   function update() {
     var t = Number(tjm.value), j = Number(jours.value), ca = t * j;
@@ -26,6 +74,7 @@
     var max = Math.max(0, Math.floor(plafond / 10) * 10);
     frais.max = String(max);
     if (Number(frais.value) > max) frais.value = String(max);
+    appliquerEstimation(t, j);
     var r = C.calculer({ tjm: t, jours: j, frais: Number(frais.value), pas: Number(pas.value) / 100 });
     document.getElementById('frais-max-label').textContent = eur(max);
 
@@ -92,7 +141,13 @@
       if (v && v >= Number(x[0].min) && v <= Number(x[0].max)) x[0].value = String(v);
     });
   } catch (e) { /* lien sans paramètres */ }
+  // Taux réglé à la main : l'estimation se referme
+  pas.addEventListener('input', function () { if (estim && estim.open) { estim.open = false; } });
   [tjm, jours, frais, pas].forEach(function (el) { el.addEventListener('input', update); });
+  if (estim) {
+    estim.addEventListener('toggle', function () { if (!estim.open) document.getElementById('ie-res').textContent = ''; update(); });
+    [ieSit, ieEnf, ieConj].forEach(function (el) { el.addEventListener('input', update); el.addEventListener('change', update); });
+  }
   document.querySelectorAll('[data-periode]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       periode = btn.dataset.periode;
