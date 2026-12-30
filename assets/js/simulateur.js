@@ -110,9 +110,7 @@
     out('d-salariales', '− ' + eur(r.salariales * m)); out('d-net', eur(r.net * m)); out('d-impot', '− ' + eur(r.impot * m));
     out('d-net-apres', eur(r.netApresImpot * m)); out('d-frais2', '+ ' + eur(r.frais * m)); out('d-total', eur(r.totalPercu * m));
 
-    var alerte = document.querySelector('[data-out="alerte"]');
-    alerte.hidden = !r.sousMinimum;
-    alerte.textContent = r.sousMinimum ? 'Avec ce TJM et ce nombre de jours, le salaire de base serait inférieur au minimum de la convention du portage salarial (' + eur(r.baseMin) + ' par mois). Parlons-en ensemble : votre conseiller étudiera la meilleure solution.' : '';
+    // Pas de message sous le minimum conventionnel (choix du 30/12/2026)
 
     // Barre de répartition du chiffre d'affaires
     if (r.ca > 0) {
